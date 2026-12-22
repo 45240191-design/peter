@@ -1,0 +1,140 @@
+import os, zipfile, textwrap
+
+base = "/mnt/data/campus-adventure"
+os.makedirs(base, exist_ok=True)
+
+index_html = r'''<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102a43"><title>Campus Adventure — University Quest</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app">
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Campus Adventure">
+      <span class="brand-icon">🎓</span><span><small>UNIVERSITY QUEST</small><b>Campus Adventure</b></span>
+    </a>
+    <div class="top-actions"><button id="soundBtn" class="ghost" aria-label="Aktifkan atau matikan suara">🔊 Suara ON</button><button id="pauseBtn" class="ghost" disabled>Ⅱ Jeda</button></div>
+  </header>
+
+  <section class="intro">
+    <div><span class="pill">PETUALANGAN MAHASISWA</span><h1>Jelajahi kampus.<br><em>Kumpulkan ilmu.</em></h1>
+    <p>Temukan buku, hindari rintangan, dan taklukkan lima area kampus untuk menjadi mahasiswa legendaris.</p></div>
+    <div class="hero-art" aria-hidden="true"><span class="sun"></span><span class="hero-building">🏛️</span><span class="hero-book">📚</span><span class="hero-plant">🌳</span></div>
+  </section>
+
+  <section class="hud" aria-label="Status permainan">
+    <div class="stat"><span>LEVEL</span><b id="levelValue">1 / 5</b></div>
+    <div class="stat"><span>NYAWA</span><b id="livesValue" class="hearts">❤️❤️❤️</b></div>
+    <div class="stat"><span>SKOR</span><b id="scoreValue">0</b></div>
+    <div class="stat"><span>BUKU</span><b id="booksValue">0 / 5</b></div>
+  </section>
+
+  <section class="game-shell">
+    <div class="canvas-wrap">
+      <canvas id="game" width="900" height="540" aria-label="Area permainan Campus Adventure"></canvas>
+      <div id="overlay" class="overlay">
+        <div class="modal">
+          <div class="modal-icon" id="modalIcon">🏫</div><div class="eyebrow">SELAMAT DATANG, MAHASISWA!</div>
+          <h2 id="overlayTitle">Petualangan Kampus Dimulai</h2>
+          <p id="overlayText">Kumpulkan 5 buku di setiap area. Hindari rintangan dan selesaikan semua 5 level!</p>
+          <button id="mainBtn" class="primary-btn">Mulai Bermain <span>→</span></button>
+          <p class="hint">Gerak: tombol panah / WASD · Jeda: tombol P</p>
+        </div>
+      </div>
+    </div>
+    <div class="game-footer"><span>📘 Ambil buku <span class="sep">·</span> 🟠 Hindari rintangan</span><b id="levelTip">Level 1 · Halaman Utama</b></div>
+  </section>
+
+  <section class="below">
+    <div class="how"><b>🎮 Cara bermain</b><p>Gerakkan mahasiswa untuk mengambil 5 buku. Setiap tabrakan mengurangi satu nyawa. Selesaikan level sebelum nyawa habis.</p><div class="progress"><span id="progressBar"></span></div><small id="progressText">Progres level: 0%</small></div>
+    <div class="touch-card"><b>Kontrol sentuh</b><div class="touch-controls">
+      <button data-dir="up" aria-label="Atas">▲</button><div><button data-dir="left" aria-label="Kiri">◀</button><button data-dir="down" aria-label="Bawah">▼</button><button data-dir="right" aria-label="Kanan">▶</button></div>
+    </div></div>
+  </section>
+  <footer>Campus Adventure <span>✦</span> Belajar, bermain, dan jelajahi kampus!</footer>
+</main>
+<script src="game.js"></script>
+</body></html>'''
+
+style_css = r'''@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+:root{--navy:#102a43;--blue:#176b87;--mint:#dff5e8;--lime:#b9e769;--ink:#183247;--muted:#647b8c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 8% 4%,#e7f6ee 0,transparent 28%),#f3f7f8;color:var(--ink);font-family:'DM Sans',sans-serif}.app{max-width:1120px;margin:auto;padding:22px 26px 28px}.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px;color:var(--navy);text-decoration:none}.brand-icon{display:grid;place-items:center;width:46px;height:46px;background:#dff5e8;border-radius:15px;font-size:25px}.brand small{display:block;font-size:9px;letter-spacing:2px;font-weight:800;color:#43816a}.brand b{font:700 19px 'Space Grotesk';display:block}.top-actions{display:flex;gap:8px}.ghost{border:1px solid #d6e2e5;background:#fff;border-radius:12px;padding:10px 14px;color:var(--ink);font-weight:700;cursor:pointer}.ghost:disabled{opacity:.45;cursor:not-allowed}.intro{display:flex;align-items:center;justify-content:space-between;min-height:160px;padding:22px 34px;background:linear-gradient(110deg,#10334a,#176b70);border-radius:24px;color:white;overflow:hidden;position:relative}.intro>div:first-child{z-index:1;max-width:580px}.pill{font-size:10px;letter-spacing:1.7px;font-weight:800;color:#d6f3b3;background:#ffffff19;padding:7px 11px;border-radius:99px}.intro h1{font:700 clamp(30px,4vw,46px)/1.08 'Space Grotesk';margin:14px 0 8px;letter-spacing:-1.8px}.intro h1 em{color:#c4ed83;font-style:normal}.intro p{color:#d8e9e7;font-size:13px;max-width:470px;line-height:1.6;margin:0}.hero-art{position:absolute;right:42px;bottom:-18px;width:260px;height:170px;display:flex;align-items:end;justify-content:center;gap:8px;opacity:.9}.sun{position:absolute;right:35px;top:2px;width:66px;height:66px;background:#c6ed86;border-radius:50%}.hero-building{font-size:112px;z-index:1;filter:drop-shadow(0 8px 3px #09283855)}.hero-book,.hero-plant{font-size:38px;z-index:2;margin-bottom:17px}.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.stat{background:white;border:1px solid #e2ebed;border-radius:15px;padding:13px 17px;box-shadow:0 4px 14px #163a4b08}.stat span{display:block;color:#81939d;font-size:9px;letter-spacing:1.5px;font-weight:800;margin-bottom:5px}.stat b{font:700 19px 'Space Grotesk';color:#153b4e}.stat .hearts{font-size:16px;letter-spacing:1px}.game-shell{background:#fff;border:1px solid #dce7e9;border-radius:20px;padding:10px;box-shadow:0 12px 35px #143d4d0b}.canvas-wrap{position:relative;overflow:hidden;border-radius:13px;background:#b7dfbd}.canvas-wrap canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;touch-action:none}.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:15px;background:#0b2639a6;backdrop-filter:blur(4px);transition:opacity .2s}.overlay.hidden{opacity:0;pointer-events:none}.modal{width:min(420px,94%);padding:25px 28px;text-align:center;background:#fff;border-radius:20px;box-shadow:0 20px 60px #061b2a55}.modal-icon{font-size:39px;margin-bottom:7px}.eyebrow{font-size:9px;letter-spacing:1.8px;font-weight:800;color:#43816a}.modal h2{font:700 25px/1.15 'Space Grotesk';margin:9px 0;color:#153b4e}.modal p{font-size:12px;line-height:1.6;color:#647b8c}.primary-btn{border:0;border-radius:12px;background:#b9e769;color:#173b38;font-weight:800;padding:13px 20px;margin-top:8px;cursor:pointer;box-shadow:0 4px 0 #8fbd43}.primary-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #8fbd43}.primary-btn span{font-size:17px;margin-left:12px}.modal .hint{font-size:10px;margin:14px 0 0;color:#91a0a8}.game-footer{display:flex;justify-content:space-between;gap:12px;padding:11px 7px 2px;color:#758994;font-size:11px}.game-footer b{color:#2f6d60}.sep{padding:0 7px}.below{display:grid;grid-template-columns:1fr 230px;gap:14px;margin-top:14px}.how,.touch-card{background:#fff;border:1px solid #e2ebed;border-radius:15px;padding:15px 18px}.how b,.touch-card b{font-size:12px}.how p{font-size:11px;color:#718591;line-height:1.5;margin:6px 0 10px}.progress{height:6px;background:#e9f0ee;border-radius:9px;overflow:hidden}.progress span{display:block;width:0;height:100%;background:#9bd35b;transition:width .2s}.how small{display:block;text-align:right;color:#82949c;font-size:9px;margin-top:5px}.touch-card{text-align:center}.touch-controls{display:grid;justify-items:center;gap:5px;margin-top:9px}.touch-controls>div{display:flex;gap:5px}.touch-controls button{width:37px;height:32px;border:1px solid #d8e5e4;background:#eff8f1;color:#245b4f;border-radius:8px;font-weight:900;cursor:pointer;touch-action:none}.touch-controls button:active{background:#b9e769}footer{text-align:center;font-size:10px;color:#8a9aa2;padding:19px 0 0}footer span{color:#91bd51;padding:0 6px}@media(max-width:650px){.app{padding:14px 12px 22px}.intro{padding:20px 20px;min-height:170px}.intro p{max-width:68%;font-size:11px}.hero-art{right:-30px;opacity:.5}.hero-building{font-size:90px}.hud{gap:6px}.stat{padding:10px 8px}.stat b{font-size:15px}.stat .hearts{font-size:12px}.stat span{font-size:8px}.game-footer{font-size:9px}.below{grid-template-columns:1fr 130px}.touch-card{padding:12px 5px}.touch-controls button{width:31px}.brand b{font-size:16px}.ghost{font-size:10px;padding:9px}.modal{padding:18px}.modal h2{font-size:21px}}
+'''
+
+game_js = r'''(() => {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const W=900,H=540,levelNames=['Halaman Utama','Perpustakaan','Taman Kampus','Gedung Fakultas','Aula Wisuda'];
+const palettes=[['#b9dfad','#8cc68e'],['#b9d9d0','#83b8a7'],['#c9e4a8','#91c878'],['#b8d6e8','#7eafc9'],['#e8d6a9','#c8ad77']];
+let level=1,lives=3,score=0,books=0,running=false,paused=false,sound=true,last=0,invuln=0,raf=0;
+let player={x:450,y:270,r:17,speed:220},items=[],hazards=[],keys={},touch={},particles=[],levelStart=0;
+const rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function beep(freq=520,dur=.07){if(!sound)return;try{let A=beep.audio||(beep.audio=new(window.AudioContext||window.webkitAudioContext)());let o=A.createOscillator(),g=A.createGain();o.frequency.value=freq;g.gain.value=.045;o.connect(g);g.connect(A.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,A.currentTime+dur);o.stop(A.currentTime+dur)}catch(e){}}
+function updateHUD(){$('levelValue').textContent=`${level} / 5`;$('livesValue').textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives);$('scoreValue').textContent=score;$('booksValue').textContent=`${books} / 5`;$('levelTip').textContent=`Level ${level} · ${levelNames[level-1]}`;$('progressBar').style.width=`${books*20}%`;$('progressText').textContent=`Progres level: ${books*20}%`}
+function safeSpot(){let p;do{p={x:rand(55,845),y:rand(55,485)}}while(Math.hypot(p.x-player.x,p.y-player.y)<95||hazards.some(h=>dist(h,p)<65)||items.some(i=>dist(i,p)<45));return p}
+function setupLevel(){books=0;player.x=450;player.y=270;invuln=1.2;items=[];hazards=[];particles=[];for(let i=0;i<5;i++)items.push({...safeSpot(),r:14,phase:rand(0,6)});let count=2+level;for(let i=0;i<count;i++){let p=safeSpot();hazards.push({...p,r:level>3?19:17,vx:rand(-1,1)*(65+level*13),vy:rand(-1,1)*(65+level*13),phase:rand(0,6),kind:i%2})}updateHUD()}
+function start(){level=1;lives=3;score=0;setupLevel();running=true;paused=false;$('overlay').classList.add('hidden');$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ Jeda';last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+function overlay(title,txt,icon,button){$('overlayTitle').textContent=title;$('overlayText').textContent=txt;$('modalIcon').textContent=icon;$('mainBtn').textContent=button;$('overlay').classList.remove('hidden')}
+function pause(){if(!running)return;paused=!paused;if(paused){$('pauseBtn').textContent='▶ Lanjut';overlay('Permainan Dijeda','Istirahat sebentar, petualanganmu menunggu.','⏸️','Lanjut Bermain');}else{$('pauseBtn').textContent='Ⅱ Jeda';$('overlay').classList.add('hidden');last=performance.now();raf=requestAnimationFrame(loop)}}
+function finishLevel(){running=false;beep(760,.18);if(level===5){overlay('Kamu Menjadi Legenda Kampus!','Luar biasa! Semua area kampus berhasil dijelajahi. Skor akhir: '+score+'.','🏆','Main Lagi')}else{overlay('Level Selesai!','Area '+levelNames[level-1]+' berhasil ditaklukkan. Siap menjelajahi '+levelNames[level]+'?','🎉','Lanjut Level '+(level+1))}}
+function next(){if(level===5){start();return}level++;setupLevel();running=true;paused=false;$('overlay').classList.add('hidden');$('pauseBtn').textContent='Ⅱ Jeda';last=performance.now();raf=requestAnimationFrame(loop)}
+function lose(){lives--;invuln=1.5;beep(150,.2);for(let i=0;i<12;i++)particles.push({x:player.x,y:player.y,vx:rand(-100,100),vy:rand(-100,100),life:.5,color:'#ff8b68'});if(lives<=0){running=false;$('pauseBtn').disabled=true;overlay('Game Over','Nyawamu habis di level '+level+'. Skor yang berhasil kamu kumpulkan: '+score+'. Coba lagi dan jadilah legenda kampus!','💔','Coba Lagi')}updateHUD()}
+function loop(t){if(!running||paused)return;let dt=Math.min((t-last)/1000,.035);last=t;update(dt);draw();raf=requestAnimationFrame(loop)}
+function update(dt){if(invuln>0)invuln-=dt;let dx=(keys.ArrowRight||keys.d||touch.right?1:0)-(keys.ArrowLeft||keys.a||touch.left?1:0),dy=(keys.ArrowDown||keys.s||touch.down?1:0)-(keys.ArrowUp||keys.w||touch.up?1:0);if(dx&&dy){dx*=.707;dy*=.707}player.x=Math.max(24,Math.min(W-24,player.x+dx*player.speed*dt));player.y=Math.max(24,Math.min(H-24,player.y+dy*player.speed*dt));
+hazards.forEach(h=>{h.x+=h.vx*dt;h.y+=h.vy*dt;if(h.x<25||h.x>W-25)h.vx*=-1;if(h.y<25||h.y>H-25)h.vy*=-1;if(invuln<=0&&dist(player,h)<player.r+h.r-3)lose()});
+items=items.filter(it=>{it.phase+=dt*3;if(dist(player,it)<player.r+it.r+3){books++;score+=100;beep(650+books*50);for(let i=0;i<8;i++)particles.push({x:it.x,y:it.y,vx:rand(-80,80),vy:rand(-80,80),life:.45,color:'#ffe27a'});updateHUD();if(books===5){score+=level*150;updateHUD();finishLevel()}return false}return true});
+particles=particles.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;return p.life>0})}
+function draw(){let pal=palettes[level-1];ctx.clearRect(0,0,W,H);ctx.fillStyle=pal[0];ctx.fillRect(0,0,W,H);
+ // tiled campus grass
+ for(let y=12;y<H;y+=42)for(let x=12;x<W;x+=42){ctx.fillStyle=((x+y)/42%2<1)?pal[1]+'55':'#ffffff0b';ctx.fillRect(x,y,40,40)}
+ // paths
+ ctx.fillStyle='#e8dfc7';ctx.fillRect(0,238,W,64);ctx.fillRect(418,0,64,H);ctx.strokeStyle='#d1c5a7';ctx.lineWidth=2;ctx.setLineDash([12,12]);ctx.beginPath();ctx.moveTo(0,270);ctx.lineTo(W,270);ctx.moveTo(450,0);ctx.lineTo(450,H);ctx.stroke();ctx.setLineDash([]);
+ // campus buildings
+ const buildings=[{x:48,y:42,w:180,h:105,e:'🏛️'},{x:672,y:42,w:180,h:105,e:'🏫'},{x:48,y:390,w:180,h:105,e:'🏢'},{x:672,y:390,w:180,h:105,e:'🏛️'}];
+ buildings.forEach((b,i)=>{ctx.fillStyle='#244c55';ctx.globalAlpha=.13;ctx.fillRect(b.x+5,b.y+7,b.w,b.h);ctx.globalAlpha=1;ctx.fillStyle=['#f4e9d4','#dce9e8','#f0e2c8','#dbe5ef'][i];ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#47717a';ctx.fillRect(b.x,b.y,b.w,12);ctx.font='55px serif';ctx.textAlign='center';ctx.fillText(b.e,b.x+b.w/2,b.y+77);ctx.fillStyle='#53717a';ctx.font='10px sans-serif';ctx.fillText(['REKTORAT','FAKULTAS','KANTIN','LABORATORIUM'][i],b.x+b.w/2,b.y+96)});
+ // trees
+ for(let i=0;i<14;i++){let x=(i*173+77)%850+25,y=(i*97+170)%350+90;if((x<245||x>655)&&(y<200||y>330)){ctx.font='29px serif';ctx.textAlign='center';ctx.fillText('🌳',x,y)}}
+ // books
+ items.forEach(it=>{let bob=Math.sin(it.phase)*4;ctx.save();ctx.translate(it.x,it.y+bob);ctx.shadowColor='#0004';ctx.shadowBlur=8;ctx.shadowOffsetY=4;ctx.font='28px serif';ctx.textAlign='center';ctx.fillText('📘',0,9);ctx.restore()});
+ // hazards
+ hazards.forEach(h=>{ctx.save();ctx.translate(h.x,h.y);ctx.font='30px serif';ctx.textAlign='center';ctx.fillText(h.kind?'🛴':'🧹',0,10);ctx.restore()});
+ // player
+ ctx.save();ctx.translate(player.x,player.y);if(invuln>0&&Math.floor(invuln*12)%2===0)ctx.globalAlpha=.35;ctx.fillStyle='#163c4a33';ctx.beginPath();ctx.ellipse(0,15,18,7,0,0,Math.PI*2);ctx.fill();ctx.font='36px serif';ctx.textAlign='center';ctx.fillText('🧑‍🎓',0,10);ctx.restore();
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1;
+ // canvas title tag
+ ctx.fillStyle='#14394dcc';roundRect(16,16,190,31,9);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='left';ctx.fillText('📍 '+levelNames[level-1],29,36);
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key]=true;if(e.key.toLowerCase()==='p'&&running)pause()});
+window.addEventListener('keyup',e=>keys[e.key]=false);window.addEventListener('blur',()=>{keys={};if(running&&!paused)pause()});
+document.querySelectorAll('[data-dir]').forEach(btn=>{let d=btn.dataset.dir;btn.addEventListener('pointerdown',e=>{e.preventDefault();touch[d]=true;btn.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>touch[d]=false))});
+$('mainBtn').addEventListener('click',()=>{if(paused){paused=false;$('overlay').classList.add('hidden');$('pauseBtn').textContent='Ⅱ Jeda';last=performance.now();raf=requestAnimationFrame(loop)}else if(running)next();else if(level>1&&books===5)next();else start()});
+$('pauseBtn').addEventListener('click',pause);$('soundBtn').addEventListener('click',()=>{sound=!sound;$('soundBtn').textContent=sound?'🔊 Suara ON':'🔇 Suara OFF';if(sound)beep()});
+setupLevel();draw();
+})();'''
+
+readme = """# Campus Adventure
+Game browser bertema kampus, dibuat dengan HTML, CSS, dan JavaScript murni.
+
+## Menjalankan lokal
+Buka `index.html` di browser. Tidak membutuhkan instalasi atau build.
+
+## Deploy ke Vercel
+1. Upload seluruh isi folder ini ke repository GitHub.
+2. Di Vercel pilih **Add New → Project**, lalu import repository.
+3. Framework Preset pilih **Other**.
+4. Build Command dan Output Directory biarkan kosong/default.
+5. Klik **Deploy**.
+
+Game memiliki 5 level, 3 nyawa, skor, item buku, rintangan bergerak, kontrol keyboard/WASD dan tombol sentuh, jeda, efek suara, serta layar game over dan tamat.
+"""
+for name, content in [("index.html",index_html),("style.css",style_css),("game.js",game_js),("README.md",readme)]:
+    with open(os.path.join(base,name),"w",encoding="utf-8") as f:f.write(content)
+zip_path="/mnt/data/campus-adventure-vercel.zip"
+with zipfile.ZipFile(zip_path,"w",zipfile.ZIP_DEFLATED) as z:
+    for name in ["index.html","style.css","game.js","README.md"]:
+        z.write(os.path.join(base,name),f"campus-adventure/{name}")
+print(zip_path, os.path.getsize(zip_path), os.listdir(base))
